@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard Manajemen Kepala Sekolah | SMP Negeri 3 Wates</title>
+    <meta
+      name="description"
+      content="Dashboard Manajemen Kepala Sekolah SMP Negeri 3 Wates Tahun Ajaran 2026/2027"
+    />
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Tailwind CSS CDN untuk preview langsung tanpa build step -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+            },
+            colors: {
+              navy: {
+                900: '#0f2942',
+                800: '#163a5f'
+              }
+            }
+          }
+        }
+      };
+    </script>
+    <style>
+      body {
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        margin: 0;
+        background-color: #f8fafc;
+        color: #0f172a;
+      }
+
+      /* Aturan cetak resmi agar laporan rapi saat disimpan sebagai PDF */
+      @media print {
+        body {
+          background: #ffffff !important;
+        }
+        .no-print,
+        header,
+        aside {
+          display: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <!-- Fallback informatif jika dibuka langsung tanpa bundler React -->
+      <div class="min-h-screen flex items-center justify-center p-6 bg-slate-50">
+        <div class="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 shadow-sm text-center space-y-3">
+          <h1 class="text-base font-bold text-[#0f2942] uppercase">
+            SMP Negeri 3 Wates
+          </h1>
+          <p class="text-xs text-slate-600">
+            Dashboard Manajemen Kepala Sekolah • Tahun Ajaran 2026/2027
+          </p>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            File <code class="px-1.5 py-0.5 bg-slate-100 rounded">index.html</code> ini siap digunakan untuk proyek React/Vite di GitHub. Pastikan <code class="px-1.5 py-0.5 bg-slate-100 rounded">App.jsx</code> dirender ke elemen <code class="px-1.5 py-0.5 bg-slate-100 rounded">#root</code> melalui <code class="px-1.5 py-0.5 bg-slate-100 rounded">/src/main.jsx</code>.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!-- Entry point standar Vite/React di GitHub -->
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
