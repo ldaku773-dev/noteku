@@ -14,6 +14,7 @@
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; }
+      @page { size: A4 landscape; margin: 12mm; }
     }
   </style>
 </head>
@@ -434,76 +435,6 @@
         showNotice('Data berhasil dihapus.');
       };
 
-      // Cetak & Unduh HTML siap PDF
-      const handlePrintAndDownload = () => {
-        const kopHtml = settings.kopImage
-          ? `<img src="${settings.kopImage}" alt="Kop Surat" style="max-height:110px;width:100%;object-fit:contain;margin-bottom:8px;" />`
-          : `<div style="text-align:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:14px;">
-               <div style="font-size:16px;font-weight:700;">PEMERINTAH KABUPATEN KULON PROGO</div>
-               <div style="font-size:19px;font-weight:800;">SMP NEGERI 3 WATES</div>
-               <div style="font-size:12px;color:#475569;">Laporan Dashboard Kepala Sekolah • TA 2026/2027</div>
-             </div>`;
-
-        const progRows = programs.map((p, i) => `
-          <tr>
-            <td>${i + 1}</td><td>${p.nama}</td><td>${p.bidang}</td><td>${p.pj}</td>
-            <td>${p.bulan} / ${p.semester}</td><td>${p.progres}%</td><td>${p.status}</td>
-          </tr>`).join('');
-
-        const coachRows = coachings.map((c, i) => `
-          <tr>
-            <td>${i + 1}</td>
-            <td><b>${c.guru}</b><br/><small>NIP: ${c.nip || '-'} • ${c.mapel || '-'}</small></td>
-            <td>${c.tanggal || '-'}</td><td>${c.masalah || '-'}</td><td>${c.klarifikasi || '-'}</td>
-            <td>${c.kesepakatan || '-'}</td><td>${c.target || '-'}</td><td>${c.status || '-'}</td>
-          </tr>`).join('');
-
-        const monRows = monitorings.map((m, i) => `
-          <tr>
-            <td>${i + 1}</td><td>${m.tanggal || '-'}</td>
-            <td><b>${m.guru}</b><br/><small>${m.mapel || '-'}</small></td>
-            <td>${m.kelas || '-'}</td><td>${m.materi || '-'}</td>
-            <td>${m.keterlaksanaan || '-'}</td><td>${m.kesesuaianTP || '-'}</td>
-            <td>${m.kehadiranGuru || '-'}</td><td>${m.catatan || '-'}</td><td>${m.tindakLanjut || '-'}</td>
-          </tr>`).join('');
-
-        const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"/><title>Laporan Kepala Sekolah SMPN 3 Wates</title>
-          <style>
-            body{font-family:Arial,sans-serif;font-size:11px;color:#0f172a;margin:24px;}
-            h2{font-size:13px;margin:18px 0 6px;border-left:4px solid #0f172a;padding-left:8px;}
-            table{width:100%;border-collapse:collapse;margin-bottom:12px;}
-            th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top;}
-            th{background:#f1f5f9;}
-            .ttd{margin-top:32px;display:flex;justify-content:flex-end;}
-            .ttd-box{width:260px;text-align:center;}
-            @media print{.no-print{display:none;}}
-          </style></head><body>
-          ${kopHtml}
-          <h2>B. Program Sekolah</h2>
-          <table><thead><tr><th>No</th><th>Program</th><th>Bidang</th><th>PJ</th><th>Periode</th><th>Progres</th><th>Status</th></tr></thead><tbody>${progRows}</tbody></table>
-          <h2>C. Pembinaan Guru (Rahasia)</h2>
-          <table><thead><tr><th>No</th><th>Identitas Guru</th><th>Tanggal</th><th>Catatan Permasalahan</th><th>Hasil Klarifikasi</th><th>Kesepakatan Perbaikan</th><th>Target Perubahan</th><th>Status</th></tr></thead><tbody>${coachRows}</tbody></table>
-          <h2>D. Monitoring Pembelajaran</h2>
-          <table><thead><tr><th>No</th><th>Tanggal</th><th>Nama Guru / Mapel</th><th>Kelas</th><th>Materi / Topik</th><th>Keterlaksanaan</th><th>Kesesuaian Tujuan</th><th>Kehadiran</th><th>Catatan</th><th>Tindak Lanjut</th></tr></thead><tbody>${monRows}</tbody></table>
-          <div class="ttd"><div class="ttd-box">
-            <div>Wates, Oktober 2026</div><div>Kepala SMP Negeri 3 Wates</div>
-            <div style="height:60px;"></div>
-            <div><b>${settings.principalName}</b></div><div>${settings.principalNip}</div>
-          </div></div>
-          <script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script>
-        </body></html>`;
-
-        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'Laporan_Kepala_Sekolah_SMPN3Wates_2026_2027.html';
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-        try { window.print(); } catch (_) {}
-        showNotice('File laporan siap cetak (PDF) telah diunduh.');
-      };
-
       const q = search.toLowerCase().trim();
       const filteredPrograms = useMemo(() =>
         programs.filter(p => !q || `${p.nama} ${p.bidang} ${p.pj} ${p.status}`.toLowerCase().includes(q)),
@@ -517,6 +448,181 @@
         monitorings.filter(m => !q || `${m.guru} ${m.mapel} ${m.kelas} ${m.materi} ${m.keterlaksanaan}`.toLowerCase().includes(q)),
         [monitorings, q]
       );
+
+      // Cetak & Unduh HTML siap PDF per menu (atau rekap lengkap di Beranda)
+      const handlePrintAndDownload = (scope = activeMenu) => {
+        const safeKop = (settings.kopImage || '').trim();
+        const isValidKop =
+          safeKop.startsWith('data:image/') ||
+          safeKop.startsWith('http://') ||
+          safeKop.startsWith('https://');
+
+        const kopHtml = isValidKop
+          ? `<div class="kop-wrap"><img id="kopImg" src="${safeKop}" alt="Kop Surat" /></div>`
+          : `<div class="kop-text">
+               <div class="kop-instansi">PEMERINTAH KABUPATEN KULON PROGO</div>
+               <div class="kop-sekolah">SMP NEGERI 3 WATES</div>
+               <div class="kop-sub">Laporan Dashboard Kepala Sekolah • TA 2026/2027</div>
+             </div>`;
+
+        const escapeCell = (v) =>
+          String(v ?? '-')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+
+        const metaByScope = {
+          program: {
+            title: 'Laporan_Program_Sekolah_SMPN3Wates_2026_2027.html',
+            heading: 'B. Program Sekolah',
+            orientation: 'portrait',
+            tableHtml: `
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th><th>Program</th><th>Bidang</th><th>PJ</th>
+                    <th>Periode</th><th>Progres</th><th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filteredPrograms.map((p, i) => `
+                    <tr>
+                      <td>${i + 1}</td>
+                      <td><b>${escapeCell(p.nama)}</b>${p.kendala ? `<br/><small>Kendala: ${escapeCell(p.kendala)}</small>` : ''}</td>
+                      <td>${escapeCell(p.bidang)}</td>
+                      <td>${escapeCell(p.pj)}</td>
+                      <td>${escapeCell(p.bulan)} / ${escapeCell(p.semester)}</td>
+                      <td>${escapeCell(p.progres)}%</td>
+                      <td>${escapeCell(p.status)}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>`
+          },
+          pembinaan: {
+            title: 'Laporan_Pembinaan_Guru_SMPN3Wates_2026_2027.html',
+            heading: 'C. Pembinaan Guru (Rahasia)',
+            orientation: 'landscape',
+            tableHtml: `
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th><th>Identitas Guru</th><th>Tanggal</th>
+                    <th>Catatan Permasalahan</th><th>Hasil Klarifikasi</th>
+                    <th>Kesepakatan Perbaikan</th><th>Target Perubahan</th><th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filteredCoachings.map((c, i) => `
+                    <tr>
+                      <td>${i + 1}</td>
+                      <td><b>${escapeCell(c.guru)}</b><br/><small>NIP: ${escapeCell(c.nip)} • ${escapeCell(c.mapel)}</small></td>
+                      <td>${escapeCell(c.tanggal)}</td>
+                      <td>${escapeCell(c.masalah)}</td>
+                      <td>${escapeCell(c.klarifikasi)}</td>
+                      <td>${escapeCell(c.kesepakatan)}</td>
+                      <td>${escapeCell(c.target)}</td>
+                      <td>${escapeCell(c.status)}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>`
+          },
+          monitoring: {
+            title: 'Laporan_Monitoring_Pembelajaran_SMPN3Wates_2026_2027.html',
+            heading: 'D. Monitoring Pembelajaran',
+            orientation: 'landscape',
+            tableHtml: `
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th><th>Tanggal</th><th>Nama Guru / Mapel</th><th>Kelas</th>
+                    <th>Materi / Topik</th><th>Keterlaksanaan</th><th>Kesesuaian Tujuan</th>
+                    <th>Kehadiran</th><th>Catatan</th><th>Tindak Lanjut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filteredMonitorings.map((m, i) => `
+                    <tr>
+                      <td>${i + 1}</td>
+                      <td>${escapeCell(m.tanggal)}</td>
+                      <td><b>${escapeCell(m.guru)}</b><br/><small>${escapeCell(m.mapel)}</small></td>
+                      <td>${escapeCell(m.kelas)}</td>
+                      <td>${escapeCell(m.materi)}</td>
+                      <td>${escapeCell(m.keterlaksanaan)}</td>
+                      <td>${escapeCell(m.kesesuaianTP)}</td>
+                      <td>${escapeCell(m.kehadiranGuru)}</td>
+                      <td>${escapeCell(m.catatan)}</td>
+                      <td>${escapeCell(m.tindakLanjut)}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>`
+          }
+        };
+
+        const selected = metaByScope[scope];
+        const isAll = !selected;
+        const orientation = isAll ? 'landscape' : selected.orientation;
+        const fileName = isAll
+          ? 'Laporan_Lengkap_Kepala_Sekolah_SMPN3Wates_2026_2027.html'
+          : selected.title;
+
+        const bodySections = isAll
+          ? `
+            <h2>${metaByScope.program.heading}</h2>${metaByScope.program.tableHtml}
+            <h2>${metaByScope.pembinaan.heading}</h2>${metaByScope.pembinaan.tableHtml}
+            <h2>${metaByScope.monitoring.heading}</h2>${metaByScope.monitoring.tableHtml}
+          `
+          : `<h2>${selected.heading}</h2>${selected.tableHtml}`;
+
+        const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"/><title>${escapeCell(fileName)}</title>
+          <style>
+            body{font-family:Arial,sans-serif;font-size:11px;color:#0f172a;margin:24px;}
+            .kop-wrap{width:100%;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:14px;text-align:center;}
+            .kop-wrap img{display:block;width:100%;max-height:120px;object-fit:contain;margin:0 auto;}
+            .kop-text{text-align:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:14px;}
+            .kop-instansi{font-size:15px;font-weight:700;}.kop-sekolah{font-size:19px;font-weight:800;}.kop-sub{font-size:12px;color:#475569;}
+            h2{font-size:13px;margin:18px 0 6px;border-left:4px solid #0f172a;padding-left:8px;}
+            table{width:100%;border-collapse:collapse;margin-bottom:12px;}
+            th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top;}
+            th{background:#f1f5f9;}
+            .ttd{margin-top:32px;display:flex;justify-content:flex-end;}.ttd-box{width:260px;text-align:center;}
+            @page{size:A4 ${orientation};margin:12mm;}
+          </style></head><body>
+          ${kopHtml}
+          ${bodySections}
+          <div class="ttd"><div class="ttd-box">
+            <div>Wates, Oktober 2026</div><div>Kepala SMP Negeri 3 Wates</div>
+            <div style="height:60px;"></div>
+            <div><b>${escapeCell(settings.principalName)}</b></div><div>${escapeCell(settings.principalNip)}</div>
+          </div></div>
+          <script>
+            (function () {
+              const img = document.getElementById('kopImg');
+              const triggerPrint = () => setTimeout(() => window.print(), 250);
+              if (!img) { window.addEventListener('load', triggerPrint); return; }
+              if (img.complete) triggerPrint();
+              else { img.onload = triggerPrint; img.onerror = triggerPrint; }
+            })();
+          <\/script>
+        </body></html>`;
+
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+        const win = window.open('', '_blank');
+        if (win) {
+          win.document.open();
+          win.document.write(html);
+          win.document.close();
+        } else {
+          window.print();
+        }
+        showNotice(`Laporan ${isAll ? 'lengkap' : selected.heading} siap cetak/PDF.`);
+      };
 
       const avgProgres = programs.length
         ? Math.round(programs.reduce((s, p) => s + (Number(p.progres) || 0), 0) / programs.length)
@@ -573,10 +679,10 @@
                   Kop & Kepsek
                 </button>
                 <button
-                  onClick={handlePrintAndDownload}
+                  onClick={() => handlePrintAndDownload(activeMenu === 'beranda' ? 'all' : activeMenu)}
                   className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
                 >
-                  Cetak & Simpan PDF
+                  {activeMenu === 'beranda' ? 'Cetak Rekap Lengkap' : 'Cetak & Simpan PDF'}
                 </button>
               </div>
             </header>
@@ -588,6 +694,25 @@
             )}
 
             <main className="p-5 space-y-5 flex-1">
+              {/* KOP SURAT KHUSUS CETAK */}
+              <div className="hidden print:block mb-4">
+                {settings.kopImage ? (
+                  <img
+                    src={settings.kopImage}
+                    alt="Kop Surat SMP Negeri 3 Wates"
+                    className="w-full max-h-28 object-contain border-b-2 border-slate-900 pb-2"
+                  />
+                ) : (
+                  <div className="text-center border-b-2 border-slate-900 pb-2">
+                    <div className="text-sm font-bold">PEMERINTAH KABUPATEN KULON PROGO</div>
+                    <div className="text-lg font-extrabold">SMP NEGERI 3 WATES</div>
+                    <div className="text-xs text-slate-600">
+                      Laporan Dashboard Kepala Sekolah • TA 2026/2027
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {activeMenu !== 'beranda' && (
                 <div className="no-print flex flex-wrap items-center justify-between gap-3">
                   <input
@@ -597,56 +722,64 @@
                     placeholder="Cari data..."
                     className="w-full sm:w-72 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
-                  {activeMenu === 'program' && (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
-                      onClick={() => {
-                        setEditProg(null);
-                        setProgForm({
-                          nama: '', bidang: 'Kurikulum', pj: '', bulan: 'Oktober',
-                          semester: 'Ganjil', targetWaktu: '', status: 'Berjalan',
-                          progres: 0, kendala: '', tindakLanjut: ''
-                        });
-                        setProgModal(true);
-                      }}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+                      onClick={() => handlePrintAndDownload(activeMenu)}
+                      className="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
                     >
-                      + Tambah Program
+                      Cetak Menu Ini
                     </button>
-                  )}
-                  {activeMenu === 'pembinaan' && (
-                    <button
-                      onClick={() => {
-                        setEditCoach(null);
-                        setCoachForm({
-                          teacherId: '', guru: '', nip: '', mapel: '',
-                          tanggal: '2026-10-12', kategori: 'Administrasi & Perangkat',
-                          masalah: '', klarifikasi: '', kesepakatan: '', target: '',
-                          status: 'Proses pembinaan'
-                        });
-                        setCoachModal(true);
-                      }}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
-                    >
-                      + Catat Pembinaan
-                    </button>
-                  )}
-                  {activeMenu === 'monitoring' && (
-                    <button
-                      onClick={() => {
-                        setEditMon(null);
-                        setMonForm({
-                          teacherId: '', tanggal: '2026-10-14', guru: '', mapel: '',
-                          kelas: 'IX A', materi: '', keterlaksanaan: 'Terlaksana penuh',
-                          kesesuaianTP: 'Sesuai', kehadiranGuru: 'Hadir tepat waktu',
-                          catatan: '', tindakLanjut: ''
-                        });
-                        setMonModal(true);
-                      }}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
-                    >
-                      + Catat Monitoring
-                    </button>
-                  )}
+                    {activeMenu === 'program' && (
+                      <button
+                        onClick={() => {
+                          setEditProg(null);
+                          setProgForm({
+                            nama: '', bidang: 'Kurikulum', pj: '', bulan: 'Oktober',
+                            semester: 'Ganjil', targetWaktu: '', status: 'Berjalan',
+                            progres: 0, kendala: '', tindakLanjut: ''
+                          });
+                          setProgModal(true);
+                        }}
+                        className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+                      >
+                        + Tambah Program
+                      </button>
+                    )}
+                    {activeMenu === 'pembinaan' && (
+                      <button
+                        onClick={() => {
+                          setEditCoach(null);
+                          setCoachForm({
+                            teacherId: '', guru: '', nip: '', mapel: '',
+                            tanggal: '2026-10-12', kategori: 'Administrasi & Perangkat',
+                            masalah: '', klarifikasi: '', kesepakatan: '', target: '',
+                            status: 'Proses pembinaan'
+                          });
+                          setCoachModal(true);
+                        }}
+                        className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+                      >
+                        + Catat Pembinaan
+                      </button>
+                    )}
+                    {activeMenu === 'monitoring' && (
+                      <button
+                        onClick={() => {
+                          setEditMon(null);
+                          setMonForm({
+                            teacherId: '', tanggal: '2026-10-14', guru: '', mapel: '',
+                            kelas: 'IX A', materi: '', keterlaksanaan: 'Terlaksana penuh',
+                            kesesuaianTP: 'Sesuai', kehadiranGuru: 'Hadir tepat waktu',
+                            catatan: '', tindakLanjut: ''
+                          });
+                          setMonModal(true);
+                        }}
+                        className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+                      >
+                        + Catat Monitoring
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
