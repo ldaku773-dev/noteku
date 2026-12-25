@@ -1,78 +1,998 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dashboard Manajemen Kepala Sekolah | SMP Negeri 3 Wates</title>
-    <meta
-      name="description"
-      content="Dashboard Manajemen Kepala Sekolah SMP Negeri 3 Wates Tahun Ajaran 2026/2027"
-    />
-    <!-- Google Font: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-    <!-- Tailwind CSS CDN untuk preview langsung tanpa build step -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            fontFamily: {
-              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
-            },
-            colors: {
-              navy: {
-                900: '#0f2942',
-                800: '#163a5f'
-              }
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Kepala Sekolah — SMP Negeri 3 Wates (TA 2026/2027)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    // =========================================================================
+    // KONFIGURASI SUPABASE (Isi URL & ANON KEY proyek Supabase Anda)
+    // =========================================================================
+    const SUPABASE_URL = '';
+    const SUPABASE_ANON_KEY = '';
+
+    const supabaseClient =
+      SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+
+    const INITIAL_TEACHERS = [
+      { id: 't1', nama: 'Drs. Budi Santoso', nip: '19700512 199501 1 002', mapel: 'Matematika' },
+      { id: 't2', nama: 'Siti Aminah, S.Pd.', nip: '19820819 200902 2 005', mapel: 'Bahasa Indonesia' },
+      { id: 't3', nama: 'Agus Prasetyo, S.Pd.', nip: '19881103 201503 1 001', mapel: 'IPA' },
+      { id: 't4', nama: 'Rina Wijaya, S.Pd.', nip: '19910422 201903 2 008', mapel: 'Bahasa Inggris' },
+      { id: 't5', nama: 'Hendra Gunawan, S.Pd.', nip: '19790910 200604 1 003', mapel: 'IPS' }
+    ];
+
+    const INITIAL_PROGRAMS = [
+      {
+        id: 'p1',
+        nama: 'Penguatan Literasi & Numerasi Pagi',
+        bidang: 'Kurikulum',
+        pj: 'Waka Kurikulum',
+        bulan: 'Oktober',
+        semester: 'Ganjil',
+        targetWaktu: 'Minggu ke-4',
+        status: 'Berjalan',
+        progres: 75,
+        kendala: 'Ketersediaan bahan bacaan non-teks di beberapa kelas.',
+        tindakLanjut: 'Penambahan pojok baca digital & cetak.'
+      },
+      {
+        id: 'p2',
+        nama: 'Sekolah Adiwiyata & Bank Sampah',
+        bidang: 'Kesiswaan & Lingkungan',
+        pj: 'Tim Adiwiyata',
+        bulan: 'November',
+        semester: 'Ganjil',
+        targetWaktu: 'Akhir Semester',
+        status: 'Perlu Perhatian',
+        progres: 45,
+        kendala: 'Pemilahan sampah organik/anorganik belum konsisten.',
+        tindakLanjut: 'Sosialisasi ulang saat apel pagi & lomba kebersihan kelas.'
+      }
+    ];
+
+    const INITIAL_COACHINGS = [
+      {
+        id: 'c1',
+        teacherId: 't4',
+        guru: 'Rina Wijaya, S.Pd.',
+        nip: '19910422 201903 2 008',
+        mapel: 'Bahasa Inggris',
+        tanggal: '2026-10-08',
+        kategori: 'Administrasi & Perangkat',
+        masalah: 'Modul ajar belum memuat diferensiasi asesmen formatif.',
+        klarifikasi: 'Guru menjelaskan kendala waktu penyusunan di awal semester.',
+        kesepakatan: 'Revisi LKPD & rubrik penilaian selesai dalam 7 hari kerja.',
+        target: '100% dokumen ajar terunggah & tervalidasi.',
+        status: 'Proses pembinaan'
+      }
+    ];
+
+    const INITIAL_MONITORINGS = [
+      {
+        id: 'm1',
+        teacherId: 't1',
+        tanggal: '2026-10-14',
+        guru: 'Drs. Budi Santoso',
+        mapel: 'Matematika',
+        kelas: 'IX A',
+        materi: 'Persamaan Kuadrat & Pemfaktoran',
+        keterlaksanaan: 'Terlaksana penuh',
+        kesesuaianTP: 'Sesuai',
+        kehadiranGuru: 'Hadir tepat waktu',
+        catatan: 'Diskusi kelompok berjalan aktif, media visual jelas.',
+        tindakLanjut: 'Tambahkan soal kontekstual level HOTS pada pertemuan berikutnya.'
+      }
+    ];
+
+    const MENU_ITEMS = [
+      { id: 'beranda', label: 'A. Beranda Utama' },
+      { id: 'program', label: 'B. Program Sekolah' },
+      { id: 'pembinaan', label: 'C. Pembinaan Guru (Rahasia)' },
+      { id: 'monitoring', label: 'D. Monitoring Pembelajaran' }
+    ];
+
+    function App() {
+      const [activeMenu, setActiveMenu] = useState('beranda');
+      const [notice, setNotice] = useState('');
+      const [dbStatus, setDbStatus] = useState(supabaseClient ? 'Menghubungkan...' : 'Mode Lokal');
+
+      const [teachers, setTeachers] = useState(INITIAL_TEACHERS);
+      const [programs, setPrograms] = useState(INITIAL_PROGRAMS);
+      const [coachings, setCoachings] = useState(INITIAL_COACHINGS);
+      const [monitorings, setMonitorings] = useState(INITIAL_MONITORINGS);
+
+      const [settings, setSettings] = useState({
+        kopImage: '',
+        principalName: 'Nama Kepala Sekolah',
+        principalNip: 'NIP. -'
+      });
+
+      const [search, setSearch] = useState('');
+      const [settingsModal, setSettingsModal] = useState(false);
+      const [delConfirm, setDelConfirm] = useState(null);
+
+      // Modal & Form Program
+      const [progModal, setProgModal] = useState(false);
+      const [editProg, setEditProg] = useState(null);
+      const [progForm, setProgForm] = useState({
+        nama: '', bidang: 'Kurikulum', pj: '', bulan: 'Oktober',
+        semester: 'Ganjil', targetWaktu: '', status: 'Berjalan',
+        progres: 0, kendala: '', tindakLanjut: ''
+      });
+
+      // Modal & Form Pembinaan
+      const [coachModal, setCoachModal] = useState(false);
+      const [editCoach, setEditCoach] = useState(null);
+      const [coachForm, setCoachForm] = useState({
+        teacherId: '', guru: '', nip: '', mapel: '',
+        tanggal: '2026-10-12', kategori: 'Administrasi & Perangkat',
+        masalah: '', klarifikasi: '', kesepakatan: '', target: '',
+        status: 'Proses pembinaan'
+      });
+
+      // Modal & Form Monitoring
+      const [monModal, setMonModal] = useState(false);
+      const [editMon, setEditMon] = useState(null);
+      const [monForm, setMonForm] = useState({
+        teacherId: '', tanggal: '2026-10-14', guru: '', mapel: '',
+        kelas: 'IX A', materi: '', keterlaksanaan: 'Terlaksana penuh',
+        kesesuaianTP: 'Sesuai', kehadiranGuru: 'Hadir tepat waktu',
+        catatan: '', tindakLanjut: ''
+      });
+
+      const showNotice = (msg) => {
+        setNotice(msg);
+        setTimeout(() => setNotice(''), 3500);
+      };
+
+      // Sinkronisasi awal dari Supabase bila aktif
+      useEffect(() => {
+        if (!supabaseClient) return;
+        let cancelled = false;
+        (async () => {
+          try {
+            const [tRes, pRes, cRes, mRes, sRes] = await Promise.all([
+              supabaseClient.from('teachers').select('*').order('nama'),
+              supabaseClient.from('school_programs').select('*').order('id', { ascending: false }),
+              supabaseClient.from('teacher_coaching').select('*').order('tanggal', { ascending: false }),
+              supabaseClient.from('learning_monitoring').select('*').order('tanggal', { ascending: false }),
+              supabaseClient.from('principal_report_settings').select('*').eq('id', 1).maybeSingle()
+            ]);
+            if (cancelled) return;
+            if (tRes.data && tRes.data.length) setTeachers(tRes.data);
+            if (pRes.data && pRes.data.length) {
+              setPrograms(pRes.data.map(r => ({
+                id: r.id, nama: r.nama, bidang: r.bidang, pj: r.pj,
+                bulan: r.bulan, semester: r.semester, targetWaktu: r.target_waktu,
+                status: r.status, progres: r.progres ?? 0,
+                kendala: r.kendala || '', tindakLanjut: r.tindak_lanjut || ''
+              })));
             }
+            if (cRes.data && cRes.data.length) {
+              setCoachings(cRes.data.map(r => ({
+                id: r.id, teacherId: r.teacher_id || '', guru: r.guru, nip: r.nip || '',
+                mapel: r.mapel || '', tanggal: r.tanggal || '', kategori: r.kategori || '',
+                masalah: r.masalah || '', klarifikasi: r.klarifikasi || '',
+                kesepakatan: r.kesepakatan || '', target: r.target || '',
+                status: r.status || 'Proses pembinaan'
+              })));
+            }
+            if (mRes.data && mRes.data.length) {
+              setMonitorings(mRes.data.map(r => ({
+                id: r.id, teacherId: r.teacher_id || '', tanggal: r.tanggal || '',
+                guru: r.guru, mapel: r.mapel || '', kelas: r.kelas || '',
+                materi: r.materi || '', keterlaksanaan: r.keterlaksanaan || r.status || 'Terlaksana penuh',
+                kesesuaianTP: r.kesesuaian_tp || 'Sesuai',
+                kehadiranGuru: r.kehadiran_guru || 'Hadir tepat waktu',
+                catatan: r.catatan || '', tindakLanjut: r.tindak_lanjut || ''
+              })));
+            }
+            if (sRes.data) {
+              setSettings({
+                kopImage: sRes.data.kop_image || '',
+                principalName: sRes.data.principal_name || 'Nama Kepala Sekolah',
+                principalNip: sRes.data.principal_nip || 'NIP. -'
+              });
+            }
+            setDbStatus('Terhubung Supabase');
+          } catch (err) {
+            setDbStatus('Fallback Lokal');
           }
+        })();
+        return () => { cancelled = true; };
+      }, []);
+
+      // Impor Master Guru via Excel (.xlsx / .xls)
+      const handleExcelImport = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const buf = await file.arrayBuffer();
+          const wb = XLSX.read(buf, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+          const parsed = rows
+            .map((r, i) => {
+              const keys = Object.keys(r);
+              const nama = String(r['Nama Guru'] || r['nama'] || r[keys[0]] || '').trim();
+              const nip = String(r['NIP'] || r['nip'] || r[keys[1]] || '').trim();
+              const mapel = String(r['Mata Pelajaran'] || r['Mapel'] || r['mapel'] || r[keys[2]] || '').trim();
+              return nama ? { id: `imp_${Date.now()}_${i}`, nama, nip, mapel } : null;
+            })
+            .filter(Boolean);
+
+          if (!parsed.length) {
+            showNotice('Tidak ada data guru valid di file Excel.');
+            return;
+          }
+
+          setTeachers(parsed);
+          if (supabaseClient) {
+            await supabaseClient.from('teachers').upsert(
+              parsed.map(t => ({ nama: t.nama, nip: t.nip, mapel: t.mapel })),
+              { onConflict: 'nama' }
+            );
+          }
+          showNotice(`Berhasil mengimpor ${parsed.length} data guru dari Excel.`);
+        } catch (err) {
+          showNotice('Gagal membaca file Excel. Pastikan format .xlsx atau .xls.');
+        } finally {
+          e.target.value = '';
         }
       };
-    </script>
-    <style>
-      body {
-        font-family: 'Inter', system-ui, -apple-system, sans-serif;
-        margin: 0;
-        background-color: #f8fafc;
-        color: #0f172a;
-      }
 
-      /* Aturan cetak resmi agar laporan rapi saat disimpan sebagai PDF */
-      @media print {
-        body {
-          background: #ffffff !important;
+      // Unggah Kop Surat
+      const handleKopUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          if (typeof ev.target?.result === 'string') {
+            setSettings(prev => ({ ...prev, kopImage: ev.target.result }));
+          }
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      };
+
+      const saveSettings = async (e) => {
+        e.preventDefault();
+        if (supabaseClient) {
+          await supabaseClient.from('principal_report_settings').upsert({
+            id: 1,
+            kop_image: settings.kopImage,
+            principal_name: settings.principalName,
+            principal_nip: settings.principalNip,
+            updated_at: new Date().toISOString()
+          });
         }
-        .no-print,
-        header,
-        aside {
-          display: none !important;
+        setSettingsModal(false);
+        showNotice('Pengaturan Kop Surat & Kepala Sekolah disimpan.');
+      };
+
+      // Handler dropdown guru otomatis isi NIP & Mapel
+      const pickTeacherForCoach = (teacherId) => {
+        const t = teachers.find(x => String(x.id) === String(teacherId));
+        setCoachForm(prev => ({
+          ...prev,
+          teacherId,
+          guru: t ? t.nama : prev.guru,
+          nip: t ? t.nip : prev.nip,
+          mapel: t ? t.mapel : prev.mapel
+        }));
+      };
+
+      const pickTeacherForMon = (teacherId) => {
+        const t = teachers.find(x => String(x.id) === String(teacherId));
+        setMonForm(prev => ({
+          ...prev,
+          teacherId,
+          guru: t ? t.nama : prev.guru,
+          mapel: t ? t.mapel : prev.mapel
+        }));
+      };
+
+      // CRUD Program
+      const saveProg = async (e) => {
+        e.preventDefault();
+        if (!progForm.nama.trim()) return;
+        const item = { ...progForm, progres: Number(progForm.progres) || 0 };
+        if (editProg) {
+          setPrograms(prev => prev.map(p => (p.id === editProg ? { ...item, id: editProg } : p)));
+          if (supabaseClient) {
+            await supabaseClient.from('school_programs').update({
+              nama: item.nama, bidang: item.bidang, pj: item.pj, bulan: item.bulan,
+              semester: item.semester, target_waktu: item.targetWaktu, status: item.status,
+              progres: item.progres, kendala: item.kendala, tindak_lanjut: item.tindakLanjut
+            }).eq('id', editProg);
+          }
+          showNotice('Program sekolah diperbarui.');
+        } else {
+          const newId = `p_${Date.now()}`;
+          setPrograms(prev => [{ ...item, id: newId }, ...prev]);
+          if (supabaseClient) {
+            await supabaseClient.from('school_programs').insert({
+              nama: item.nama, bidang: item.bidang, pj: item.pj, bulan: item.bulan,
+              semester: item.semester, target_waktu: item.targetWaktu, status: item.status,
+              progres: item.progres, kendala: item.kendala, tindak_lanjut: item.tindakLanjut
+            });
+          }
+          showNotice('Program sekolah ditambahkan.');
         }
-      }
-    </style>
-  </head>
-  <body>
-    <div id="root">
-      <!-- Fallback informatif jika dibuka langsung tanpa bundler React -->
-      <div class="min-h-screen flex items-center justify-center p-6 bg-slate-50">
-        <div class="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 shadow-sm text-center space-y-3">
-          <h1 class="text-base font-bold text-[#0f2942] uppercase">
-            SMP Negeri 3 Wates
-          </h1>
-          <p class="text-xs text-slate-600">
-            Dashboard Manajemen Kepala Sekolah • Tahun Ajaran 2026/2027
-          </p>
-          <p class="text-xs text-slate-500 leading-relaxed">
-            File <code class="px-1.5 py-0.5 bg-slate-100 rounded">index.html</code> ini siap digunakan untuk proyek React/Vite di GitHub. Pastikan <code class="px-1.5 py-0.5 bg-slate-100 rounded">App.jsx</code> dirender ke elemen <code class="px-1.5 py-0.5 bg-slate-100 rounded">#root</code> melalui <code class="px-1.5 py-0.5 bg-slate-100 rounded">/src/main.jsx</code>.
-          </p>
+        setProgModal(false);
+        setEditProg(null);
+      };
+
+      // CRUD Pembinaan
+      const saveCoach = async (e) => {
+        e.preventDefault();
+        if (!coachForm.guru.trim() || !coachForm.masalah.trim()) return;
+        if (editCoach) {
+          setCoachings(prev => prev.map(c => (c.id === editCoach ? { ...coachForm, id: editCoach } : c)));
+          if (supabaseClient) {
+            await supabaseClient.from('teacher_coaching').update({
+              guru: coachForm.guru, nip: coachForm.nip, mapel: coachForm.mapel,
+              tanggal: coachForm.tanggal, kategori: coachForm.kategori,
+              masalah: coachForm.masalah, klarifikasi: coachForm.klarifikasi,
+              kesepakatan: coachForm.kesepakatan, target: coachForm.target,
+              status: coachForm.status
+            }).eq('id', editCoach);
+          }
+          showNotice('Catatan pembinaan diperbarui.');
+        } else {
+          const newId = `c_${Date.now()}`;
+          setCoachings(prev => [{ ...coachForm, id: newId }, ...prev]);
+          if (supabaseClient) {
+            await supabaseClient.from('teacher_coaching').insert({
+              guru: coachForm.guru, nip: coachForm.nip, mapel: coachForm.mapel,
+              tanggal: coachForm.tanggal, kategori: coachForm.kategori,
+              masalah: coachForm.masalah, klarifikasi: coachForm.klarifikasi,
+              kesepakatan: coachForm.kesepakatan, target: coachForm.target,
+              status: coachForm.status
+            });
+          }
+          showNotice('Catatan pembinaan ditambahkan.');
+        }
+        setCoachModal(false);
+        setEditCoach(null);
+      };
+
+      // CRUD Monitoring
+      const saveMon = async (e) => {
+        e.preventDefault();
+        if (!monForm.guru.trim() || !monForm.materi.trim()) return;
+        if (editMon) {
+          setMonitorings(prev => prev.map(m => (m.id === editMon ? { ...monForm, id: editMon } : m)));
+          if (supabaseClient) {
+            await supabaseClient.from('learning_monitoring').update({
+              tanggal: monForm.tanggal, guru: monForm.guru, mapel: monForm.mapel,
+              kelas: monForm.kelas, materi: monForm.materi,
+              keterlaksanaan: monForm.keterlaksanaan,
+              kesesuaian_tp: monForm.kesesuaianTP,
+              kehadiran_guru: monForm.kehadiranGuru,
+              catatan: monForm.catatan, tindak_lanjut: monForm.tindakLanjut,
+              status: monForm.keterlaksanaan
+            }).eq('id', editMon);
+          }
+          showNotice('Monitoring pembelajaran diperbarui.');
+        } else {
+          const newId = `m_${Date.now()}`;
+          setMonitorings(prev => [{ ...monForm, id: newId }, ...prev]);
+          if (supabaseClient) {
+            await supabaseClient.from('learning_monitoring').insert({
+              tanggal: monForm.tanggal, guru: monForm.guru, mapel: monForm.mapel,
+              kelas: monForm.kelas, materi: monForm.materi,
+              keterlaksanaan: monForm.keterlaksanaan,
+              kesesuaian_tp: monForm.kesesuaianTP,
+              kehadiran_guru: monForm.kehadiranGuru,
+              catatan: monForm.catatan, tindak_lanjut: monForm.tindakLanjut,
+              status: monForm.keterlaksanaan
+            });
+          }
+          showNotice('Monitoring pembelajaran ditambahkan.');
+        }
+        setMonModal(false);
+        setEditMon(null);
+      };
+
+      const doDelete = async () => {
+        if (!delConfirm) return;
+        const { type, id } = delConfirm;
+        if (type === 'program') {
+          setPrograms(prev => prev.filter(x => x.id !== id));
+          if (supabaseClient) await supabaseClient.from('school_programs').delete().eq('id', id);
+        } else if (type === 'pembinaan') {
+          setCoachings(prev => prev.filter(x => x.id !== id));
+          if (supabaseClient) await supabaseClient.from('teacher_coaching').delete().eq('id', id);
+        } else if (type === 'monitoring') {
+          setMonitorings(prev => prev.filter(x => x.id !== id));
+          if (supabaseClient) await supabaseClient.from('learning_monitoring').delete().eq('id', id);
+        }
+        setDelConfirm(null);
+        showNotice('Data berhasil dihapus.');
+      };
+
+      // Cetak & Unduh HTML siap PDF
+      const handlePrintAndDownload = () => {
+        const kopHtml = settings.kopImage
+          ? `<img src="${settings.kopImage}" alt="Kop Surat" style="max-height:110px;width:100%;object-fit:contain;margin-bottom:8px;" />`
+          : `<div style="text-align:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:14px;">
+               <div style="font-size:16px;font-weight:700;">PEMERINTAH KABUPATEN KULON PROGO</div>
+               <div style="font-size:19px;font-weight:800;">SMP NEGERI 3 WATES</div>
+               <div style="font-size:12px;color:#475569;">Laporan Dashboard Kepala Sekolah • TA 2026/2027</div>
+             </div>`;
+
+        const progRows = programs.map((p, i) => `
+          <tr>
+            <td>${i + 1}</td><td>${p.nama}</td><td>${p.bidang}</td><td>${p.pj}</td>
+            <td>${p.bulan} / ${p.semester}</td><td>${p.progres}%</td><td>${p.status}</td>
+          </tr>`).join('');
+
+        const coachRows = coachings.map((c, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td><b>${c.guru}</b><br/><small>NIP: ${c.nip || '-'} • ${c.mapel || '-'}</small></td>
+            <td>${c.tanggal || '-'}</td><td>${c.masalah || '-'}</td><td>${c.klarifikasi || '-'}</td>
+            <td>${c.kesepakatan || '-'}</td><td>${c.target || '-'}</td><td>${c.status || '-'}</td>
+          </tr>`).join('');
+
+        const monRows = monitorings.map((m, i) => `
+          <tr>
+            <td>${i + 1}</td><td>${m.tanggal || '-'}</td>
+            <td><b>${m.guru}</b><br/><small>${m.mapel || '-'}</small></td>
+            <td>${m.kelas || '-'}</td><td>${m.materi || '-'}</td>
+            <td>${m.keterlaksanaan || '-'}</td><td>${m.kesesuaianTP || '-'}</td>
+            <td>${m.kehadiranGuru || '-'}</td><td>${m.catatan || '-'}</td><td>${m.tindakLanjut || '-'}</td>
+          </tr>`).join('');
+
+        const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"/><title>Laporan Kepala Sekolah SMPN 3 Wates</title>
+          <style>
+            body{font-family:Arial,sans-serif;font-size:11px;color:#0f172a;margin:24px;}
+            h2{font-size:13px;margin:18px 0 6px;border-left:4px solid #0f172a;padding-left:8px;}
+            table{width:100%;border-collapse:collapse;margin-bottom:12px;}
+            th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top;}
+            th{background:#f1f5f9;}
+            .ttd{margin-top:32px;display:flex;justify-content:flex-end;}
+            .ttd-box{width:260px;text-align:center;}
+            @media print{.no-print{display:none;}}
+          </style></head><body>
+          ${kopHtml}
+          <h2>B. Program Sekolah</h2>
+          <table><thead><tr><th>No</th><th>Program</th><th>Bidang</th><th>PJ</th><th>Periode</th><th>Progres</th><th>Status</th></tr></thead><tbody>${progRows}</tbody></table>
+          <h2>C. Pembinaan Guru (Rahasia)</h2>
+          <table><thead><tr><th>No</th><th>Identitas Guru</th><th>Tanggal</th><th>Catatan Permasalahan</th><th>Hasil Klarifikasi</th><th>Kesepakatan Perbaikan</th><th>Target Perubahan</th><th>Status</th></tr></thead><tbody>${coachRows}</tbody></table>
+          <h2>D. Monitoring Pembelajaran</h2>
+          <table><thead><tr><th>No</th><th>Tanggal</th><th>Nama Guru / Mapel</th><th>Kelas</th><th>Materi / Topik</th><th>Keterlaksanaan</th><th>Kesesuaian Tujuan</th><th>Kehadiran</th><th>Catatan</th><th>Tindak Lanjut</th></tr></thead><tbody>${monRows}</tbody></table>
+          <div class="ttd"><div class="ttd-box">
+            <div>Wates, Oktober 2026</div><div>Kepala SMP Negeri 3 Wates</div>
+            <div style="height:60px;"></div>
+            <div><b>${settings.principalName}</b></div><div>${settings.principalNip}</div>
+          </div></div>
+          <script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script>
+        </body></html>`;
+
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'Laporan_Kepala_Sekolah_SMPN3Wates_2026_2027.html';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        try { window.print(); } catch (_) {}
+        showNotice('File laporan siap cetak (PDF) telah diunduh.');
+      };
+
+      const q = search.toLowerCase().trim();
+      const filteredPrograms = useMemo(() =>
+        programs.filter(p => !q || `${p.nama} ${p.bidang} ${p.pj} ${p.status}`.toLowerCase().includes(q)),
+        [programs, q]
+      );
+      const filteredCoachings = useMemo(() =>
+        coachings.filter(c => !q || `${c.guru} ${c.nip} ${c.mapel} ${c.masalah} ${c.status}`.toLowerCase().includes(q)),
+        [coachings, q]
+      );
+      const filteredMonitorings = useMemo(() =>
+        monitorings.filter(m => !q || `${m.guru} ${m.mapel} ${m.kelas} ${m.materi} ${m.keterlaksanaan}`.toLowerCase().includes(q)),
+        [monitorings, q]
+      );
+
+      const avgProgres = programs.length
+        ? Math.round(programs.reduce((s, p) => s + (Number(p.progres) || 0), 0) / programs.length)
+        : 0;
+
+      return (
+        <div className="min-h-screen flex flex-col md:flex-row">
+          {/* Sidebar */}
+          <aside className="no-print w-full md:w-64 bg-slate-900 text-white flex-shrink-0 flex flex-col">
+            <div className="p-5 border-b border-slate-800">
+              <div className="text-xs uppercase tracking-wider text-emerald-400 font-semibold">SMP Negeri 3 Wates</div>
+              <div className="text-lg font-bold mt-0.5">Dashboard Kepsek</div>
+              <div className="text-xs text-slate-400 mt-1">TA 2026/2027 • {dbStatus}</div>
+            </div>
+            <nav className="p-3 space-y-1 flex-1">
+              {MENU_ITEMS.map(m => (
+                <button
+                  key={m.id}
+                  onClick={() => setActiveMenu(m.id)}
+                  className={`w-full text-left px-3.5 py-2.5 rounded-lg text-sm font-medium transition ${
+                    activeMenu === m.id
+                      ? 'bg-emerald-600 text-white shadow'
+                      : 'text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </nav>
+            <div className="p-4 border-t border-slate-800 text-xs text-slate-400">
+              <div className="font-semibold text-slate-200">{settings.principalName}</div>
+              <div>{settings.principalNip}</div>
+            </div>
+          </aside>
+
+          {/* Main Content */}
+          <div className="flex-1 flex flex-col min-w-0">
+            <header className="no-print bg-white border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-base md:text-lg font-bold text-slate-900">
+                  {MENU_ITEMS.find(m => m.id === activeMenu)?.label}
+                </h1>
+                <p className="text-xs text-slate-500">Master Guru: {teachers.length} orang terdaftar</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 cursor-pointer hover:bg-amber-100">
+                  Impor Guru (Excel)
+                  <input type="file" accept=".xlsx,.xls" onChange={handleExcelImport} className="hidden" />
+                </label>
+                <button
+                  onClick={() => setSettingsModal(true)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200"
+                >
+                  Kop & Kepsek
+                </button>
+                <button
+                  onClick={handlePrintAndDownload}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
+                >
+                  Cetak & Simpan PDF
+                </button>
+              </div>
+            </header>
+
+            {notice && (
+              <div className="no-print mx-5 mt-4 px-4 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+                {notice}
+              </div>
+            )}
+
+            <main className="p-5 space-y-5 flex-1">
+              {activeMenu !== 'beranda' && (
+                <div className="no-print flex flex-wrap items-center justify-between gap-3">
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    placeholder="Cari data..."
+                    className="w-full sm:w-72 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  {activeMenu === 'program' && (
+                    <button
+                      onClick={() => {
+                        setEditProg(null);
+                        setProgForm({
+                          nama: '', bidang: 'Kurikulum', pj: '', bulan: 'Oktober',
+                          semester: 'Ganjil', targetWaktu: '', status: 'Berjalan',
+                          progres: 0, kendala: '', tindakLanjut: ''
+                        });
+                        setProgModal(true);
+                      }}
+                      className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+                    >
+                      + Tambah Program
+                    </button>
+                  )}
+                  {activeMenu === 'pembinaan' && (
+                    <button
+                      onClick={() => {
+                        setEditCoach(null);
+                        setCoachForm({
+                          teacherId: '', guru: '', nip: '', mapel: '',
+                          tanggal: '2026-10-12', kategori: 'Administrasi & Perangkat',
+                          masalah: '', klarifikasi: '', kesepakatan: '', target: '',
+                          status: 'Proses pembinaan'
+                        });
+                        setCoachModal(true);
+                      }}
+                      className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+                    >
+                      + Catat Pembinaan
+                    </button>
+                  )}
+                  {activeMenu === 'monitoring' && (
+                    <button
+                      onClick={() => {
+                        setEditMon(null);
+                        setMonForm({
+                          teacherId: '', tanggal: '2026-10-14', guru: '', mapel: '',
+                          kelas: 'IX A', materi: '', keterlaksanaan: 'Terlaksana penuh',
+                          kesesuaianTP: 'Sesuai', kehadiranGuru: 'Hadir tepat waktu',
+                          catatan: '', tindakLanjut: ''
+                        });
+                        setMonModal(true);
+                      }}
+                      className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+                    >
+                      + Catat Monitoring
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* A. BERANDA UTAMA */}
+              {activeMenu === 'beranda' && (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-xs text-slate-500">Program Sekolah</div>
+                      <div className="text-2xl font-bold text-slate-900 mt-1">{programs.length}</div>
+                      <div className="text-xs text-emerald-600 mt-1">Rata-rata progres {avgProgres}%</div>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-xs text-slate-500">Pembinaan Guru (Rahasia)</div>
+                      <div className="text-2xl font-bold text-slate-900 mt-1">{coachings.length}</div>
+                      <div className="text-xs text-amber-600 mt-1">Tercatat & terpantau</div>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-xs text-slate-500">Monitoring Pembelajaran</div>
+                      <div className="text-2xl font-bold text-slate-900 mt-1">{monitorings.length}</div>
+                      <div className="text-xs text-sky-600 mt-1">Observasi kelas</div>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-xs text-slate-500">Master Guru (Excel)</div>
+                      <div className="text-2xl font-bold text-slate-900 mt-1">{teachers.length}</div>
+                      <div className="text-xs text-slate-500 mt-1">Siap dipilih di form</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* B. PROGRAM SEKOLAH */}
+              {activeMenu === 'program' && (
+                <div className="overflow-x-auto bg-white border border-slate-200 rounded-xl shadow-sm">
+                  <table className="w-full text-xs text-left border-collapse min-w-[900px]">
+                    <thead className="bg-slate-800 text-white">
+                      <tr>
+                        <th className="p-2.5 border border-slate-700 w-10 text-center">No</th>
+                        <th className="p-2.5 border border-slate-700">Program Sekolah</th>
+                        <th className="p-2.5 border border-slate-700">Bidang</th>
+                        <th className="p-2.5 border border-slate-700">PJ</th>
+                        <th className="p-2.5 border border-slate-700">Periode</th>
+                        <th className="p-2.5 border border-slate-700 w-24 text-center">Progres</th>
+                        <th className="p-2.5 border border-slate-700 w-32">Status</th>
+                        <th className="p-2.5 border border-slate-700 w-28 text-center">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredPrograms.map((p, idx) => (
+                        <tr key={p.id} className="hover:bg-slate-50 align-top">
+                          <td className="p-2.5 border border-slate-200 text-center font-semibold">{idx + 1}</td>
+                          <td className="p-2.5 border border-slate-200">
+                            <div className="font-semibold text-slate-900">{p.nama}</div>
+                            {p.kendala && <div className="text-[11px] text-slate-500 mt-0.5">Kendala: {p.kendala}</div>}
+                          </td>
+                          <td className="p-2.5 border border-slate-200">{p.bidang}</td>
+                          <td className="p-2.5 border border-slate-200">{p.pj}</td>
+                          <td className="p-2.5 border border-slate-200">{p.bulan} / {p.semester}</td>
+                          <td className="p-2.5 border border-slate-200 text-center font-semibold">{p.progres}%</td>
+                          <td className="p-2.5 border border-slate-200">{p.status}</td>
+                          <td className="p-2.5 border border-slate-200 text-center whitespace-nowrap">
+                            <div className="inline-flex gap-1">
+                              <button
+                                onClick={() => { setEditProg(p.id); setProgForm({ ...p }); setProgModal(true); }}
+                                className="px-2 py-1 rounded bg-sky-50 text-sky-700 font-semibold hover:bg-sky-100"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => setDelConfirm({ type: 'program', id: p.id, name: p.nama })}
+                                className="px-2 py-1 rounded bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100"
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* C. PEMBINAAN GURU (RAHASIA) */}
+              {activeMenu === 'pembinaan' && (
+                <div className="overflow-x-auto bg-white border border-slate-200 rounded-xl shadow-sm">
+                  <table className="w-full text-xs text-left border-collapse min-w-[1180px]">
+                    <thead className="bg-slate-800 text-white">
+                      <tr>
+                        <th className="p-2.5 border border-slate-700 w-10 text-center">No</th>
+                        <th className="p-2.5 border border-slate-700 min-w-[170px]">Identitas Guru</th>
+                        <th className="p-2.5 border border-slate-700 w-28">Tanggal</th>
+                        <th className="p-2.5 border border-slate-700 min-w-[170px]">Catatan Permasalahan</th>
+                        <th className="p-2.5 border border-slate-700 min-w-[160px]">Hasil Klarifikasi</th>
+                        <th className="p-2.5 border border-slate-700 min-w-[160px]">Kesepakatan Perbaikan</th>
+                        <th className="p-2.5 border border-slate-700 min-w-[150px]">Target Perubahan</th>
+                        <th className="p-2.5 border border-slate-700 w-32">Status</th>
+                        <th className="p-2.5 border border-slate-700 w-28 text-center">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredCoachings.map((c, idx) => (
+                        <tr key={c.id} className="hover:bg-slate-50 align-top">
+                          <td className="p-2.5 border border-slate-200 text-center font-semibold">{idx + 1}</td>
+                          <td className="p-2.5 border border-slate-200">
+                            <div className="font-semibold text-slate-900">{c.guru}</div>
+                            <div className="text-[11px] text-slate-500">NIP: {c.nip || '-'}</div>
+                            <div className="text-[11px] text-slate-500">{c.mapel || '-'} • {c.kategori || '-'}</div>
+                          </td>
+                          <td className="p-2.5 border border-slate-200 whitespace-nowrap">{c.tanggal || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">{c.masalah || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">{c.klarifikasi || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">{c.kesepakatan || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">{c.target || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                              {c.status}
+                            </span>
+                          </td>
+                          <td className="p-2.5 border border-slate-200 text-center whitespace-nowrap">
+                            <div className="inline-flex gap-1">
+                              <button
+                                onClick={() => { setEditCoach(c.id); setCoachForm({ ...c }); setCoachModal(true); }}
+                                className="px-2 py-1 rounded bg-sky-50 text-sky-700 font-semibold hover:bg-sky-100"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => setDelConfirm({ type: 'pembinaan', id: c.id, name: c.guru })}
+                                className="px-2 py-1 rounded bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100"
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {filteredCoachings.length === 0 && (
+                        <tr><td colSpan="9" className="p-6 text-center text-slate-400">Belum ada data pembinaan guru.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* D. MONITORING PEMBELAJARAN */}
+              {activeMenu === 'monitoring' && (
+                <div className="overflow-x-auto bg-white border border-slate-200 rounded-xl shadow-sm">
+                  <table className="w-full text-xs text-left border-collapse min-w-[1260px]">
+                    <thead className="bg-slate-800 text-white">
+                      <tr>
+                        <th className="p-2.5 border border-slate-700 w-10 text-center">No</th>
+                        <th className="p-2.5 border border-slate-700 w-28">Tanggal</th>
+                        <th className="p-2.5 border border-slate-700 min-w-[175px]">Nama Guru / Mapel</th>
+                        <th className="p-2.5 border border-slate-700 w-24">Kelas</th>
+                        <th className="p-2.5 border border-slate-700 min-w-[165px]">Materi / Topik</th>
+                        <th className="p-2.5 border border-slate-700 w-36">Keterlaksanaan</th>
+                        <th className="p-2.5 border border-slate-700 w-32">Kesesuaian Tujuan</th>
+                        <th className="p-2.5 border border-slate-700 w-36">Kehadiran</th>
+                        <th className="p-2.5 border border-slate-700 min-w-[150px]">Catatan</th>
+                        <th className="p-2.5 border border-slate-700 min-w-[150px]">Tindak Lanjut</th>
+                        <th className="p-2.5 border border-slate-700 w-28 text-center">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredMonitorings.map((m, idx) => (
+                        <tr key={m.id} className="hover:bg-slate-50 align-top">
+                          <td className="p-2.5 border border-slate-200 text-center font-semibold">{idx + 1}</td>
+                          <td className="p-2.5 border border-slate-200 whitespace-nowrap">{m.tanggal || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">
+                            <div className="font-semibold text-slate-900">{m.guru}</div>
+                            <div className="text-[11px] text-slate-500">{m.mapel || '-'}</div>
+                          </td>
+                          <td className="p-2.5 border border-slate-200 whitespace-nowrap">{m.kelas || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">{m.materi || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">{m.keterlaksanaan || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">{m.kesesuaianTP || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">{m.kehadiranGuru || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">{m.catatan || '-'}</td>
+                          <td className="p-2.5 border border-slate-200">{m.tindakLanjut || '-'}</td>
+                          <td className="p-2.5 border border-slate-200 text-center whitespace-nowrap">
+                            <div className="inline-flex gap-1">
+                              <button
+                                onClick={() => { setEditMon(m.id); setMonForm({ ...m }); setMonModal(true); }}
+                                className="px-2 py-1 rounded bg-sky-50 text-sky-700 font-semibold hover:bg-sky-100"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => setDelConfirm({ type: 'monitoring', id: m.id, name: m.guru })}
+                                className="px-2 py-1 rounded bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100"
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {filteredMonitorings.length === 0 && (
+                        <tr><td colSpan="11" className="p-6 text-center text-slate-400">Belum ada data monitoring pembelajaran.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </main>
+          </div>
+
+          {/* MODAL KOP & KEPSEK */}
+          {settingsModal && (
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+              <form onSubmit={saveSettings} className="bg-white rounded-xl max-w-md w-full p-5 space-y-3 shadow-xl">
+                <h3 className="font-bold text-base">Pengaturan Kop Surat & Kepala Sekolah</h3>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Unggah Gambar Kop Surat</label>
+                  <input type="file" accept="image/*" onChange={handleKopUpload} className="text-xs" />
+                  {settings.kopImage && <img src={settings.kopImage} alt="Preview Kop" className="mt-2 max-h-24 object-contain border rounded" />}
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Nama Kepala Sekolah</label>
+                  <input
+                    value={settings.principalName}
+                    onChange={e => setSettings(prev => ({ ...prev, principalName: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm border rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">NIP Kepala Sekolah</label>
+                  <input
+                    value={settings.principalNip}
+                    onChange={e => setSettings(prev => ({ ...prev, principalNip: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm border rounded-lg"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setSettingsModal(false)} className="px-3 py-1.5 text-xs rounded-lg border">Batal</button>
+                  <button type="submit" className="px-4 py-1.5 text-xs rounded-lg bg-emerald-600 text-white font-semibold">Simpan</button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* MODAL PROGRAM */}
+          {progModal && (
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+              <form onSubmit={saveProg} className="bg-white rounded-xl max-w-lg w-full p-5 space-y-3 shadow-xl">
+                <h3 className="font-bold text-base">{editProg ? 'Edit Program Sekolah' : 'Tambah Program Sekolah'}</h3>
+                <input required placeholder="Nama Program" value={progForm.nama} onChange={e => setProgForm({ ...progForm, nama: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" />
+                <div className="grid grid-cols-2 gap-2">
+                  <input placeholder="Bidang" value={progForm.bidang} onChange={e => setProgForm({ ...progForm, bidang: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                  <input placeholder="Penanggung Jawab" value={progForm.pj} onChange={e => setProgForm({ ...progForm, pj: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input placeholder="Bulan" value={progForm.bulan} onChange={e => setProgForm({ ...progForm, bulan: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                  <input placeholder="Semester" value={progForm.semester} onChange={e => setProgForm({ ...progForm, semester: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                  <input type="number" min="0" max="100" placeholder="Progres %" value={progForm.progres} onChange={e => setProgForm({ ...progForm, progres: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                </div>
+                <input placeholder="Status" value={progForm.status} onChange={e => setProgForm({ ...progForm, status: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" />
+                <textarea placeholder="Kendala" value={progForm.kendala} onChange={e => setProgForm({ ...progForm, kendala: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" rows="2" />
+                <textarea placeholder="Tindak Lanjut" value={progForm.tindakLanjut} onChange={e => setProgForm({ ...progForm, tindakLanjut: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" rows="2" />
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setProgModal(false)} className="px-3 py-1.5 text-xs rounded-lg border">Batal</button>
+                  <button type="submit" className="px-4 py-1.5 text-xs rounded-lg bg-slate-900 text-white font-semibold">Simpan</button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* MODAL PEMBINAAN */}
+          {coachModal && (
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+              <form onSubmit={saveCoach} className="bg-white rounded-xl max-w-lg w-full p-5 space-y-3 shadow-xl max-h-[90vh] overflow-y-auto">
+                <h3 className="font-bold text-base">{editCoach ? 'Edit Pembinaan Guru' : 'Catat Pembinaan Guru'}</h3>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Pilih Guru (dari Excel)</label>
+                  <select value={coachForm.teacherId} onChange={e => pickTeacherForCoach(e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg">
+                    <option value="">-- Pilih Guru --</option>
+                    {teachers.map(t => <option key={t.id} value={t.id}>{t.nama} ({t.mapel})</option>)}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="date" value={coachForm.tanggal} onChange={e => setCoachForm({ ...coachForm, tanggal: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                  <input placeholder="Kategori" value={coachForm.kategori} onChange={e => setCoachForm({ ...coachForm, kategori: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                </div>
+                <textarea required placeholder="Catatan Permasalahan" value={coachForm.masalah} onChange={e => setCoachForm({ ...coachForm, masalah: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" rows="2" />
+                <textarea placeholder="Hasil Klarifikasi" value={coachForm.klarifikasi} onChange={e => setCoachForm({ ...coachForm, klarifikasi: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" rows="2" />
+                <textarea placeholder="Kesepakatan Perbaikan" value={coachForm.kesepakatan} onChange={e => setCoachForm({ ...coachForm, kesepakatan: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" rows="2" />
+                <textarea placeholder="Target Perubahan" value={coachForm.target} onChange={e => setCoachForm({ ...coachForm, target: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" rows="2" />
+                <input placeholder="Status" value={coachForm.status} onChange={e => setCoachForm({ ...coachForm, status: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" />
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setCoachModal(false)} className="px-3 py-1.5 text-xs rounded-lg border">Batal</button>
+                  <button type="submit" className="px-4 py-1.5 text-xs rounded-lg bg-slate-900 text-white font-semibold">Simpan</button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* MODAL MONITORING */}
+          {monModal && (
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+              <form onSubmit={saveMon} className="bg-white rounded-xl max-w-lg w-full p-5 space-y-3 shadow-xl max-h-[90vh] overflow-y-auto">
+                <h3 className="font-bold text-base">{editMon ? 'Edit Monitoring Pembelajaran' : 'Catat Monitoring Pembelajaran'}</h3>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Pilih Guru (dari Excel)</label>
+                  <select value={monForm.teacherId} onChange={e => pickTeacherForMon(e.target.value)} className="w-full px-3 py-2 text-sm border rounded-lg">
+                    <option value="">-- Pilih Guru --</option>
+                    {teachers.map(t => <option key={t.id} value={t.id}>{t.nama} ({t.mapel})</option>)}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="date" value={monForm.tanggal} onChange={e => setMonForm({ ...monForm, tanggal: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                  <input placeholder="Kelas (mis. IX A)" value={monForm.kelas} onChange={e => setMonForm({ ...monForm, kelas: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                </div>
+                <input required placeholder="Materi / Topik" value={monForm.materi} onChange={e => setMonForm({ ...monForm, materi: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" />
+                <div className="grid grid-cols-3 gap-2">
+                  <input placeholder="Keterlaksanaan" value={monForm.keterlaksanaan} onChange={e => setMonForm({ ...monForm, keterlaksanaan: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                  <input placeholder="Kesesuaian Tujuan" value={monForm.kesesuaianTP} onChange={e => setMonForm({ ...monForm, kesesuaianTP: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                  <input placeholder="Kehadiran" value={monForm.kehadiranGuru} onChange={e => setMonForm({ ...monForm, kehadiranGuru: e.target.value })} className="px-3 py-2 text-sm border rounded-lg" />
+                </div>
+                <textarea placeholder="Catatan" value={monForm.catatan} onChange={e => setMonForm({ ...monForm, catatan: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" rows="2" />
+                <textarea placeholder="Tindak Lanjut" value={monForm.tindakLanjut} onChange={e => setMonForm({ ...monForm, tindakLanjut: e.target.value })} className="w-full px-3 py-2 text-sm border rounded-lg" rows="2" />
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setMonModal(false)} className="px-3 py-1.5 text-xs rounded-lg border">Batal</button>
+                  <button type="submit" className="px-4 py-1.5 text-xs rounded-lg bg-slate-900 text-white font-semibold">Simpan</button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* KONFIRMASI HAPUS */}
+          {delConfirm && (
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+              <div className="bg-white rounded-xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+                <div className="text-sm font-bold text-slate-900">Hapus data "{delConfirm.name}"?</div>
+                <div className="flex justify-end gap-2">
+                  <button onClick={() => setDelConfirm(null)} className="px-3 py-1.5 text-xs rounded-lg border">Batal</button>
+                  <button onClick={doDelete} className="px-4 py-1.5 text-xs rounded-lg bg-rose-600 text-white font-semibold">Hapus</button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-      </div>
-    </div>
-    <!-- Entry point standar Vite/React di GitHub -->
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
 </html>
