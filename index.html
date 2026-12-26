@@ -117,6 +117,7 @@
       const [activeMenu, setActiveMenu] = useState('beranda');
       const [notice, setNotice] = useState('');
       const [dbStatus, setDbStatus] = useState(supabaseClient ? 'Menghubungkan...' : 'Mode Lokal');
+      const [currentUser, setCurrentUser] = useState(null);
 
       const [teachers, setTeachers] = useState(INITIAL_TEACHERS);
       const [programs, setPrograms] = useState(INITIAL_PROGRAMS);
@@ -164,21 +165,59 @@
 
       const showNotice = (msg) => {
         setNotice(msg);
-        setTimeout(() => setNotice(''), 3500);
+        setTimeout(() => setNotice(''), 4000);
       };
 
-      // Sinkronisasi awal dari Supabase bila aktif
+      const loadSettingsForUser = async (user) => {
+        if (!supabaseClient) return;
+        try {
+          if (user?.id) {
+            const { data, error } = await supabaseClient
+              .from('principal_report_settings')
+              .select('*')
+              .eq('user_id', user.id)
+              .maybeSingle();
+            if (!error && data) {
+              setSettings({
+                kopImage: data.kop_image || '',
+                principalName: data.principal_name || 'Nama Kepala Sekolah',
+                principalNip: data.principal_nip || 'NIP. -'
+              });
+              return;
+            }
+          }
+          const { data: sharedData } = await supabaseClient
+            .from('principal_report_settings')
+            .select('*')
+            .eq('id', 1)
+            .maybeSingle();
+          if (sharedData) {
+            setSettings({
+              kopImage: sharedData.kop_image || '',
+              principalName: sharedData.principal_name || 'Nama Kepala Sekolah',
+              principalNip: sharedData.principal_nip || 'NIP. -'
+            });
+          }
+        } catch (_) {}
+      };
+
+      // Sinkronisasi awal & Auth listener dari Supabase bila aktif
       useEffect(() => {
         if (!supabaseClient) return;
         let cancelled = false;
+        let authSub = null;
+
         (async () => {
           try {
-            const [tRes, pRes, cRes, mRes, sRes] = await Promise.all([
+            const { data: authData } = await supabaseClient.auth.getUser();
+            const user = authData?.user || null;
+            if (!cancelled) setCurrentUser(user);
+
+            const [tRes, pRes, cRes, mRes] = await Promise.all([
               supabaseClient.from('teachers').select('*').order('nama'),
               supabaseClient.from('school_programs').select('*').order('id', { ascending: false }),
               supabaseClient.from('teacher_coaching').select('*').order('tanggal', { ascending: false }),
-              supabaseClient.from('learning_monitoring').select('*').order('tanggal', { ascending: false }),
-              supabaseClient.from('principal_report_settings').select('*').eq('id', 1).maybeSingle()
+              supabaseClient.from('learning_monitoring').select('*').order('tanggal', { ascending: false })
             ]);
             if (cancelled) return;
             if (tRes.data && tRes.data.length) setTeachers(tRes.data);
@@ -209,19 +248,28 @@
                 catatan: r.catatan || '', tindakLanjut: r.tindak_lanjut || ''
               })));
             }
-            if (sRes.data) {
-              setSettings({
-                kopImage: sRes.data.kop_image || '',
-                principalName: sRes.data.principal_name || 'Nama Kepala Sekolah',
-                principalNip: sRes.data.principal_nip || 'NIP. -'
-              });
-            }
-            setDbStatus('Terhubung Supabase');
+
+            await loadSettingsForUser(user);
+            setDbStatus(user?.email ? `Supabase (${user.email})` : 'Terhubung Supabase');
           } catch (err) {
             setDbStatus('Fallback Lokal');
           }
         })();
-        return () => { cancelled = true; };
+
+        if (supabaseClient.auth?.onAuthStateChange) {
+          const { data } = supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+            const user = session?.user || null;
+            setCurrentUser(user);
+            await loadSettingsForUser(user);
+            setDbStatus(user?.email ? `Supabase (${user.email})` : 'Terhubung Supabase');
+          });
+          authSub = data?.subscription;
+        }
+
+        return () => {
+          cancelled = true;
+          authSub?.unsubscribe?.();
+        };
       }, []);
 
       // Impor Master Guru via Excel (.xlsx / .xls)
@@ -251,10 +299,14 @@
 
           setTeachers(parsed);
           if (supabaseClient) {
-            await supabaseClient.from('teachers').upsert(
+            const { error } = await supabaseClient.from('teachers').upsert(
               parsed.map(t => ({ nama: t.nama, nip: t.nip, mapel: t.mapel })),
               { onConflict: 'nama' }
             );
+            if (error) {
+              showNotice(`Impor lokal berhasil, namun Supabase gagal: ${error.message}`);
+              return;
+            }
           }
           showNotice(`Berhasil mengimpor ${parsed.length} data guru dari Excel.`);
         } catch (err) {
@@ -281,16 +333,37 @@
       const saveSettings = async (e) => {
         e.preventDefault();
         if (supabaseClient) {
-          await supabaseClient.from('principal_report_settings').upsert({
-            id: 1,
-            kop_image: settings.kopImage,
-            principal_name: settings.principalName,
-            principal_nip: settings.principalNip,
-            updated_at: new Date().toISOString()
-          });
+          const payload = currentUser?.id
+            ? {
+                user_id: currentUser.id,
+                kop_image: settings.kopImage,
+                principal_name: settings.principalName,
+                principal_nip: settings.principalNip,
+                updated_at: new Date().toISOString()
+              }
+            : {
+                id: 1,
+                kop_image: settings.kopImage,
+                principal_name: settings.principalName,
+                principal_nip: settings.principalNip,
+                updated_at: new Date().toISOString()
+              };
+
+          const { error } = await supabaseClient
+            .from('principal_report_settings')
+            .upsert(payload, currentUser?.id ? { onConflict: 'user_id' } : undefined);
+
+          if (error) {
+            showNotice(`Gagal menyimpan ke Supabase: ${error.message}`);
+            return;
+          }
         }
         setSettingsModal(false);
-        showNotice('Pengaturan Kop Surat & Kepala Sekolah disimpan.');
+        showNotice(
+          currentUser?.id
+            ? `Pengaturan Kop & Kepsek disimpan untuk akun ${currentUser.email}.`
+            : 'Pengaturan Kop Surat & Kepala Sekolah disimpan.'
+        );
       };
 
       // Handler dropdown guru otomatis isi NIP & Mapel
@@ -323,22 +396,24 @@
         if (editProg) {
           setPrograms(prev => prev.map(p => (p.id === editProg ? { ...item, id: editProg } : p)));
           if (supabaseClient) {
-            await supabaseClient.from('school_programs').update({
+            const { error } = await supabaseClient.from('school_programs').update({
               nama: item.nama, bidang: item.bidang, pj: item.pj, bulan: item.bulan,
               semester: item.semester, target_waktu: item.targetWaktu, status: item.status,
               progres: item.progres, kendala: item.kendala, tindak_lanjut: item.tindakLanjut
             }).eq('id', editProg);
+            if (error) return showNotice(`Gagal update program: ${error.message}`);
           }
           showNotice('Program sekolah diperbarui.');
         } else {
           const newId = `p_${Date.now()}`;
           setPrograms(prev => [{ ...item, id: newId }, ...prev]);
           if (supabaseClient) {
-            await supabaseClient.from('school_programs').insert({
+            const { error } = await supabaseClient.from('school_programs').insert({
               nama: item.nama, bidang: item.bidang, pj: item.pj, bulan: item.bulan,
               semester: item.semester, target_waktu: item.targetWaktu, status: item.status,
               progres: item.progres, kendala: item.kendala, tindak_lanjut: item.tindakLanjut
             });
+            if (error) return showNotice(`Gagal simpan program: ${error.message}`);
           }
           showNotice('Program sekolah ditambahkan.');
         }
@@ -353,26 +428,28 @@
         if (editCoach) {
           setCoachings(prev => prev.map(c => (c.id === editCoach ? { ...coachForm, id: editCoach } : c)));
           if (supabaseClient) {
-            await supabaseClient.from('teacher_coaching').update({
+            const { error } = await supabaseClient.from('teacher_coaching').update({
               guru: coachForm.guru, nip: coachForm.nip, mapel: coachForm.mapel,
               tanggal: coachForm.tanggal, kategori: coachForm.kategori,
               masalah: coachForm.masalah, klarifikasi: coachForm.klarifikasi,
               kesepakatan: coachForm.kesepakatan, target: coachForm.target,
               status: coachForm.status
             }).eq('id', editCoach);
+            if (error) return showNotice(`Gagal update pembinaan: ${error.message}`);
           }
           showNotice('Catatan pembinaan diperbarui.');
         } else {
           const newId = `c_${Date.now()}`;
           setCoachings(prev => [{ ...coachForm, id: newId }, ...prev]);
           if (supabaseClient) {
-            await supabaseClient.from('teacher_coaching').insert({
+            const { error } = await supabaseClient.from('teacher_coaching').insert({
               guru: coachForm.guru, nip: coachForm.nip, mapel: coachForm.mapel,
               tanggal: coachForm.tanggal, kategori: coachForm.kategori,
               masalah: coachForm.masalah, klarifikasi: coachForm.klarifikasi,
               kesepakatan: coachForm.kesepakatan, target: coachForm.target,
               status: coachForm.status
             });
+            if (error) return showNotice(`Gagal simpan pembinaan: ${error.message}`);
           }
           showNotice('Catatan pembinaan ditambahkan.');
         }
@@ -387,7 +464,7 @@
         if (editMon) {
           setMonitorings(prev => prev.map(m => (m.id === editMon ? { ...monForm, id: editMon } : m)));
           if (supabaseClient) {
-            await supabaseClient.from('learning_monitoring').update({
+            const { error } = await supabaseClient.from('learning_monitoring').update({
               tanggal: monForm.tanggal, guru: monForm.guru, mapel: monForm.mapel,
               kelas: monForm.kelas, materi: monForm.materi,
               keterlaksanaan: monForm.keterlaksanaan,
@@ -396,13 +473,14 @@
               catatan: monForm.catatan, tindak_lanjut: monForm.tindakLanjut,
               status: monForm.keterlaksanaan
             }).eq('id', editMon);
+            if (error) return showNotice(`Gagal update monitoring: ${error.message}`);
           }
           showNotice('Monitoring pembelajaran diperbarui.');
         } else {
           const newId = `m_${Date.now()}`;
           setMonitorings(prev => [{ ...monForm, id: newId }, ...prev]);
           if (supabaseClient) {
-            await supabaseClient.from('learning_monitoring').insert({
+            const { error } = await supabaseClient.from('learning_monitoring').insert({
               tanggal: monForm.tanggal, guru: monForm.guru, mapel: monForm.mapel,
               kelas: monForm.kelas, materi: monForm.materi,
               keterlaksanaan: monForm.keterlaksanaan,
@@ -411,6 +489,7 @@
               catatan: monForm.catatan, tindak_lanjut: monForm.tindakLanjut,
               status: monForm.keterlaksanaan
             });
+            if (error) return showNotice(`Gagal simpan monitoring: ${error.message}`);
           }
           showNotice('Monitoring pembelajaran ditambahkan.');
         }
@@ -993,6 +1072,11 @@
             <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
               <form onSubmit={saveSettings} className="bg-white rounded-xl max-w-md w-full p-5 space-y-3 shadow-xl">
                 <h3 className="font-bold text-base">Pengaturan Kop Surat & Kepala Sekolah</h3>
+                <div className="text-[11px] text-slate-500">
+                  {currentUser?.email
+                    ? `Mode per akun: tersimpan untuk ${currentUser.email}`
+                    : 'Mode bersama: tersimpan pada baris id = 1'}
+                </div>
                 <div>
                   <label className="block text-xs font-medium mb-1">Unggah Gambar Kop Surat</label>
                   <input type="file" accept="image/*" onChange={handleKopUpload} className="text-xs" />
